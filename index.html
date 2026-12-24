@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>라이프 링크 | 통신이 끊겨도 이어지는 시민 무전 약속</title>
+<meta name="description" content="전기와 통신이 끊겼을 때 가족과 이웃이 무전으로 만날 채널과 시각을 미리 정해 두는 곳입니다.">
+<meta name="theme-color" content="#d9e4dc">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <a class="brand" href="#main">라이프 링크</a>
+  <nav aria-label="주요 메뉴">
+    <a href="#plan">무전 약속</a>
+    <a href="#steps">끊겼을 때</a>
+    <a href="#radio">무전기</a>
+    <a href="#join" id="nav-join">시민 등록</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="hero-text">
+      <h1>통신이 끊기면,<br>약속한 시각에<br>무전기를 켭니다</h1>
+      <p>전화도 인터넷도 안 되는 날에는 미리 정한 채널과 시각이 연락처가 됩니다. 가족, 이웃과 지금 정해 두세요.</p>
+      <a class="button" href="#plan">무전 약속 만들기</a>
+      <p class="offline" id="offline-state" role="status">오프라인 저장을 확인하고 있습니다.</p>
+    </div>
+    <figure class="dial">
+      <svg id="dial" viewBox="0 0 400 400" role="img" aria-labelledby="dial-caption"></svg>
+      <figcaption id="dial-caption"></figcaption>
+    </figure>
+  </section>
+
+  <section id="plan" class="plan">
+    <div class="intro">
+      <h2>무전 약속 만들기</h2>
+      <p>적은 내용은 이 기기에만 저장되고 서버로 보내지 않습니다. 휴대폰 배터리가 떨어질 때를 위해 꼭 인쇄해서 나눠 가지세요.</p>
+    </div>
+    <form id="plan-form">
+      <label>모임 이름<input name="group" maxlength="30" placeholder="우리 가족" autocomplete="off"></label>
+      <div class="pair">
+        <label>채널<input name="channel" type="number" min="1" max="99" inputmode="numeric" required></label>
+        <label>예비 채널<input name="backup" type="number" min="1" max="99" inputmode="numeric"></label>
+      </div>
+      <p class="hint">무전기 화면에 나오는 채널 번호입니다. 모두 같은 번호를 맞춥니다.</p>
+      <div class="pair">
+        <label>첫 시각<select name="first"></select></label>
+        <label>마지막 시각<select name="last"></select></label>
+      </div>
+      <div class="pair">
+        <label>간격<select name="every"><option value="1">1시간마다</option><option value="2">2시간마다</option><option value="3">3시간마다</option><option value="4">4시간마다</option><option value="6">6시간마다</option></select></label>
+        <label>켜 두는 시간<select name="minutes"><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="15">15분</option></select></label>
+      </div>
+      <label>연락이 안 되면 만날 곳<input name="place" maxlength="60" placeholder="예: 초등학교 정문" autocomplete="off"></label>
+      <label>함께하는 사람과 부를 이름<textarea name="people" rows="4" maxlength="400" placeholder="엄마: 소나무&#10;아빠: 등대"></textarea></label>
+      <p class="error" id="plan-error" role="alert"></p>
+      <button class="button" type="submit">이 기기에 저장</button>
+    </form>
+    <div class="card-wrap">
+      <article id="card" class="card" aria-label="무전 약속 카드"></article>
+      <div class="actions">
+        <button class="button quiet" type="button" id="print">카드 인쇄</button>
+        <button class="button quiet" type="button" id="copy">글로 복사</button>
+        <button class="link" type="button" id="clear">기기에서 지우기</button>
+      </div>
+      <p id="plan-status" role="status"></p>
+    </div>
+  </section>
+
+  <section id="steps" class="steps">
+    <h2>통신이 끊겼을 때</h2>
+    <ol>
+      <li><h3>전화부터 확인합니다</h3><p>위급하면 119나 112에 먼저 전화하세요. 생활무전기로는 119나 112에 연결되지 않습니다.</p></li>
+      <li><h3>라디오를 켭니다</h3><p>건전지 라디오로 재난방송을 듣고 정부 안내를 따릅니다. 확인되지 않은 소문은 무전으로 옮기지 않습니다.</p></li>
+      <li><h3>약속 시각까지 무전기를 끕니다</h3><p>계속 켜 두면 배터리가 금방 닳습니다. 카드에 적은 시각에만 켭니다.</p></li>
+      <li><h3>먼저 듣고, 짧게 말합니다</h3><p>채널이 비었는지 듣고 나서 부릅니다. 답이 없으면 예비 채널로 옮겨 한 번 더 부릅니다.</p></li>
+      <li><h3>끝내 답이 없으면 만날 곳으로 갑니다</h3><p>이동해도 안전할 때만 움직입니다. 대피 안내가 있으면 안내가 먼저입니다.</p></li>
+    </ol>
+  </section>
+
+  <section id="radio" class="radio">
+    <h2>무전기 준비</h2>
+    <div class="columns">
+      <div>
+        <h3>고르기</h3>
+        <ul>
+          <li>적합성평가(KC 인증)를 받은 생활무전기는 허가나 신고 없이 쓸 수 있습니다. 업무용이나 아마추어 무전기는 신고, 허가, 자격이 필요할 수 있습니다.</li>
+          <li>새로 산다면 디지털 생활무전기를 고르세요. 이미 쓰던 아날로그 생활무전기는 2032년 12월 31일까지 쓸 수 있습니다.</li>
+          <li>아날로그와 디지털은 서로 통하지 않을 수 있습니다. 함께 쓸 사람끼리 같은 모델로 맞추는 편이 확실합니다.</li>
+          <li>해외 직구 무전기는 국내 인증이 없으면 쓸 수 없습니다.</li>
+        </ul>
+        <p class="source">근거: <a href="https://www.korea.kr/multi/visualNewsView.do?newsId=148976268">정책브리핑, 생활무전기 이용기한 안내</a></p>
+      </div>
+      <div>
+        <h3>시험하기</h3>
+        <ul>
+          <li>건물이 많은 곳에서는 수백 미터만 떨어져도 안 들릴 수 있습니다. 집과 만날 곳 사이에서 직접 시험하세요.</li>
+          <li>잘 안 들리면 창가, 옥상, 언덕처럼 트인 곳으로 옮깁니다.</li>
+          <li>한 달에 한 번 약속 시각에 맞춰 연습하고 배터리를 확인합니다.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>말하기</h3>
+        <dl class="talk">
+          <dt>등대</dt><dd>소나무, 소나무, 여기는 등대. 들리면 응답 바람.</dd>
+          <dt>소나무</dt><dd>여기는 소나무. 잘 들린다. 다친 사람 없다. 이상.</dd>
+        </dl>
+        <p>버튼을 누르고 1초 뒤에 말합니다. 무전은 누구나 들을 수 있으니 본명, 집 주소, 집이 비었다는 말은 하지 않습니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="join" class="join">
+    <div class="intro">
+      <h2>시민 등록</h2>
+      <p>우리 지역에서 무전을 준비한 시민이 얼마나 되는지 함께 확인합니다. 무전 약속은 등록하지 않아도 만들 수 있습니다.</p>
+      <div id="counts"></div>
+    </div>
+    <div class="join-panel">
+      <p id="auth-off" hidden>시민 등록은 아직 열리지 않았습니다. 무전 약속과 안내는 지금 바로 쓸 수 있습니다.</p>
+      <div id="auth-forms" hidden>
+        <div class="switch" role="group" aria-label="등록 또는 로그인">
+          <button type="button" data-mode="signup" aria-pressed="true">처음 등록</button>
+          <button type="button" data-mode="login" aria-pressed="false">로그인</button>
+        </div>
+        <form id="auth-form">
+          <label>이메일<input name="email" type="email" autocomplete="email" required></label>
+          <label>비밀번호<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+          <p class="hint signup-only">8자 이상으로 정하세요.</p>
+          <label class="check signup-only"><input name="consent" type="checkbox" required><span>만 14세 이상이며, 아래 개인정보 안내에 동의합니다.</span></label>
+          <button class="button" type="submit">등록하기</button>
+          <button class="link login-only" type="button" id="forgot" hidden>비밀번호 재설정 메일 받기</button>
+        </form>
+      </div>
+      <form id="reset-form" hidden>
+        <label>새 비밀번호<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+        <button class="button" type="submit">비밀번호 바꾸기</button>
+      </form>
+      <form id="profile-form" hidden>
+        <p id="who"></p>
+        <label>무전에서 부를 이름<input name="callsign" maxlength="20" placeholder="본명 대신 별칭" autocomplete="off" required></label>
+        <label>지역<select name="region" required><option value="">시·도 선택</option></select></label>
+        <label class="check"><input name="has_radio" type="checkbox"><span>무전기를 갖고 있습니다</span></label>
+        <button class="button" type="submit">내 정보 저장</button>
+        <div class="actions"><button class="link" type="button" id="logout">로그아웃</button><button class="link" type="button" id="leave">탈퇴하고 정보 삭제</button></div>
+        <div id="leave-confirm" hidden><p>계정과 저장된 정보가 바로 삭제되고 되돌릴 수 없습니다.</p><div class="actions"><button class="button danger" type="button" id="leave-yes">삭제하기</button><button class="link" type="button" id="leave-no">그만두기</button></div></div>
+      </form>
+      <p id="auth-status" role="status"></p>
+      <details id="privacy"><summary>개인정보 안내</summary>
+        <p>수집 항목은 이메일, 비밀번호(암호화 저장), 부를 이름, 시·도, 무전기 보유 여부입니다. 로그인과 지역별 준비 현황 집계에만 쓰고, 탈퇴하면 바로 삭제합니다. 다른 시민에게는 시·도별 인원수만 보이며 5명 미만인 지역은 표시하지 않습니다. 동의하지 않아도 무전 약속과 안내는 모두 쓸 수 있습니다.</p>
+        <p>데이터는 Supabase 서버에 보관합니다. <span id="operator"></span></p>
+      </details>
+    </div>
+  </section>
+</main>
+<footer><p>라이프 링크는 시민이 만드는 준비 도구이며 정부의 공식 재난 통신망이 아닙니다.</p></footer>
+<script src="./vendor/supabase.js" defer></script>
+<script src="./config.js" defer></script>
+<script src="./app.js" defer></script>
+<script src="./auth.js" defer></script>
+</body>
+</html>
