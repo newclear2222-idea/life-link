@@ -147,37 +147,47 @@
   // 폰 알림
   let pushKey = null;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // state: off 꺼짐, wait 허용 기다림, on 켜짐, no 막힘
+  function pushShow(state, title, text, button) {
+    $('push').dataset.state = state; $('push-title').textContent = title; $('push-text').textContent = text;
+    $('push-button').textContent = button; $('push-button').hidden = !button; $('push').hidden = false;
+  }
+  const BLOCKED = '주소창 왼쪽의 자물쇠나 설정 모양을 누르고, 알림을 "허용"으로 바꾼 뒤 새로고침해 주세요.';
   async function push() {
-    const box = $('push'), b = $('push-button'); box.hidden = true;
+    $('push').hidden = true;
     if (!live || !token || !self.isSecureContext || !location.protocol.startsWith('http')) return;
-    const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-    if (!can) {
-      if (ios) { $('push-text').textContent = '아이폰은 한 번만 준비하면 됩니다. 사파리 아래쪽의 공유 버튼을 누르고 "홈 화면에 추가"를 고른 뒤, 홈 화면에 생긴 LIFE LINK를 열어 주세요.'; b.hidden = true; box.hidden = false; }
+    if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) {
+      if (ios) pushShow('off', '위험 알림을 폰으로 받으세요', '아이폰은 한 번만 준비하면 됩니다. 사파리 아래쪽의 공유 버튼을 누르고 "홈 화면에 추가"를 고른 뒤, 홈 화면에 생긴 LIFE LINK를 열어 주세요.', '');
       return;
     }
     try { pushKey = pushKey || await api.pushKey(); } catch {}
     if (!pushKey) return;
-    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription(), on = !!sub && Notification.permission === 'granted';
-    if (on) api.pushOn(sub.endpoint).catch(() => {});
-    b.hidden = Notification.permission === 'denied'; b.dataset.on = on ? '1' : '';
-    b.textContent = on ? '알림 끄기' : '알림 받기';
-    $('push-text').textContent = on ? '이 기기로 위험 알림과 중요한 소식을 보내 드립니다. 인터넷이 될 때만 갑니다. 정부 재난문자를 대신하지 않습니다.'
-      : b.hidden ? '이 기기에서 알림이 막혀 있습니다. 브라우저의 사이트 설정에서 알림을 허용해 주세요.' : '전화번호 없이 받습니다. 위험할 때와 중요한 소식이 있을 때만 보내 드립니다.';
-    box.hidden = false;
+    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted') {
+      try { await api.pushOn(sub.endpoint); } catch {}
+      pushShow('on', '알림이 켜졌습니다', '이 기기로 위험 알림과 중요한 소식을 보내 드립니다. 인터넷이 될 때만 갑니다. 정부 재난문자를 대신하지 않습니다.', '알림 끄기');
+    } else if (Notification.permission === 'denied') pushShow('no', '알림이 막혀 있습니다', BLOCKED, '');
+    else pushShow('off', '위험 알림을 폰으로 받으세요', '전화번호 없이 받습니다. 위험할 때와 중요한 소식이 있을 때만 보내 드립니다.', '알림 받기');
   }
   $('push-button').onclick = async () => {
-    const b = $('push-button'); b.disabled = true;
+    const b = $('push-button'), off = $('push').dataset.state === 'on'; if (b.disabled) return; b.disabled = true;
     try {
       const reg = await navigator.serviceWorker.register('sw.js');
-      if (b.dataset.on) { const s = await reg.pushManager.getSubscription(); if (s) { await api.pushOff(s.endpoint); await s.unsubscribe(); } }
-      else if (await Notification.requestPermission() === 'granted') {
-        await navigator.serviceWorker.ready;
-        const raw = Uint8Array.from(atob(pushKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-        const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
-        await api.pushOn(s.endpoint);
+      if (off) { const s = await reg.pushManager.getSubscription(); if (s) { await api.pushOff(s.endpoint); await s.unsubscribe(); } await push(); }
+      else {
+        pushShow('wait', '"허용"을 눌러 주세요', '화면에 허용 창이 안 보이면, 주소창 오른쪽의 작은 종 모양을 누르고 "허용"을 골라 주세요.', '기다리는 중입니다');
+        const ok = await Notification.requestPermission();
+        if (ok !== 'granted') { if (ok === 'denied') pushShow('no', '알림이 막혀 있습니다', BLOCKED, ''); else pushShow('off', '아직 켜지지 않았습니다', '"허용"을 눌러야 알림이 갑니다. 다시 한번 눌러 주세요.', '알림 받기'); }
+        else {
+          pushShow('wait', '켜는 중입니다', '잠시만 기다려 주세요.', '켜는 중입니다');
+          await navigator.serviceWorker.ready;
+          const raw = Uint8Array.from(atob(pushKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+          await api.pushOn(s.endpoint); await push();
+          reg.showNotification('LIFE LINK', { body: '알림이 켜졌습니다. 앞으로 이렇게 알려 드립니다.', icon: 'icons/icon-192.png', tag: 'll-on' }).catch(() => {});
+        }
       }
-      await push();
-    } catch { $('push-text').textContent = '알림을 켜지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; }
+    } catch (e) { pushShow('off', '알림을 켜지 못했습니다', '잠시 뒤 다시 눌러 주세요. 계속 안 되면 다른 브라우저로 열어 주세요. (' + (e.name || '오류') + ')', '다시 켜기'); }
     b.disabled = false;
   };
   async function sendPhones(body, danger) {
