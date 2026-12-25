@@ -291,6 +291,12 @@
     board('talk', '첫 글을 기다리고 있습니다.');
   })();
 
+  // 지금 보고 있는 곳을 바로가기에 표시
+  const menu = [...document.querySelectorAll('.menu a')], spy = new IntersectionObserver((es) => es.forEach((e) => {
+    const a = menu.find((x) => x.hash === '#' + e.target.id); if (a) a.classList.toggle('on', e.isIntersecting);
+  }), { rootMargin: '-40% 0px -59% 0px' });
+  menu.forEach((a) => spy.observe(document.querySelector(a.hash)));
+
   // 초대
   $('invite-button').onclick = async () => {
     const text = '전력과 통신이 끊겨도, 우리는 연결되어야 합니다. 재난용 무선 통신망 LIFE LINK가 계획을 공개하고 시민의 의견을 모으고 있어요. 같이 의견을 보태요.';
