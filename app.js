@@ -1,5 +1,5 @@
 (() => {
-  const C = window.LIFELINK || {}, $ = (id) => document.getElementById(id);
+  const C = self.LIFELINK || {}, $ = (id) => document.getElementById(id);
   const live = !!(C.url && C.key), open = live || C.preview, PAGE = 30;
   const DONG = window.SEOUL_DONG, OTHER = ['경기','인천','강원','충북','충남','대전','세종','전북','전남','광주','경북','경남','대구','울산','부산','제주','해외'];
   const AGES = ['14~19세','20대','30대','40대','50대','60대','70대 이상'];
@@ -41,6 +41,17 @@
     ban: (id) => rpc('ban_writer', { p_token: token, p_post: id }),
     unban: (id) => rpc('unban', { p_token: token, p_member: id }),
     admin: () => rpc('admin_state', { p_token: token }),
+    pushKey: () => rpc('push_public', {}),
+    pushOn: (e) => rpc('push_on', { p_token: token, p_endpoint: e }),
+    pushOff: (e) => rpc('push_off', { p_endpoint: e }),
+    pushNew: (body, danger) => rpc('push_new', { p_token: token, p_body: body, p_danger: danger }),
+    async relay(body) {
+      let r, d;
+      try { r = await fetch(C.url.replace(/\/$/, '') + '/functions/v1/push', { method: 'POST', headers: { apikey: C.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...body }) }); d = await r.json(); }
+      catch { throw new Error('알림 보내는 기능에 연결하지 못했습니다.'); }
+      if (!r.ok || d.error) throw new Error(d.error || '알림 보내는 기능에 연결하지 못했습니다.');
+      return d;
+    },
     seen: () => rpc('mark_seen', { p_token: token }),
     write: (kind, body, parent) => rpc('write_post', { p_token: token, p_kind: kind, p_body: body, p_parent: parent }),
     del: (id) => rpc('delete_post', { p_token: token, p_id: id }),
@@ -52,7 +63,7 @@
     list: async (kind, before) => before || kind !== 'talk' ? [] : [{ id: 1, nick: '만든 사람', maker: true, likes: 0, body: 'AI 공격도 무섭지만, 말 나온 김에 일자리와 경제 이야기도 해 볼까요? 여러분은 뭐가 제일 걱정되세요?', replies: [] }],
     count: async () => n0, join: async (f) => { n0++; return { token: 'demo', nick: f.nick }; },
     login: async (nick) => ({ token: 'demo', nick }), logout: async () => null, leave: async () => { n0 = Math.max(0, n0 - 1); },
-    state: async () => ({ nick: me, maker: true, news: [], mine: [...mine], liked: [...liked] }), seen: async () => null, hide: async () => null, ban: async () => null, unban: async () => null, admin: async () => ({ today: n0, areas: [], members: [], banned: [] }),
+    state: async () => ({ nick: me, maker: true, news: [], mine: [...mine], liked: [...liked] }), seen: async () => null, pushKey: async () => null, hide: async () => null, ban: async () => null, unban: async () => null, admin: async () => ({ today: n0, areas: [], members: [], banned: [] }),
     write: async (kind, body, parent) => ({ id: ++seq, parent, nick: me, body, likes: 0 }), del: async () => null,
     like: async (id, on) => (likes[id] = (likes[id] || 0) + (on ? 1 : -1)),
   };
@@ -125,13 +136,55 @@
     $('admin').hidden = !maker; if (!maker) return;
     try {
       const a = await api.admin(), row = (id, list, fill) => $(id).replaceChildren(...(list.length ? list.map((x) => { const li = el('li'); fill(li, x); return li; }) : [el('li', '', '아직 없습니다')]));
-      $('ad-sum').textContent = `오늘 ${a.today.toLocaleString('ko-KR')}명이 함께했습니다.`;
+      $('ad-sum').textContent = `오늘 ${a.today.toLocaleString('ko-KR')}명이 함께했습니다.` + (a.phones ? ` 알림을 켠 기기는 ${a.phones.toLocaleString('ko-KR')}대입니다.` : '');
+      // 처음 한 번, 알림 보내는 열쇠를 만듭니다.
+      if (live && !(await api.pushKey())) api.relay({ setup: true }).then(push).catch(() => {});
       row('ad-areas', a.areas, (li, x) => li.append(el('b', '', x.place), el('span', '', x.n.toLocaleString('ko-KR') + '명')));
       row('ad-members', a.members, (li, x) => { li.append(el('b', '', x.nick), el('span', '', x.place + ', ' + x.age)); if (x.help) li.append(el('span', 'help', x.help)); });
       row('ad-banned', a.banned, (li, x) => { const b = el('button', 'del', '되돌리기'); b.type = 'button'; b.onclick = async () => { try { await api.unban(x.id); if (live) location.reload(); } catch (e) { say('me-err', e.message); } }; li.append(el('b', '', x.nick), b); });
     } catch (e) { say('me-err', e.message); }
   }
-  const take = (s) => { maker = s.maker; mine = new Set(s.mine); liked = new Set(s.liked); news(s.news); shownotice(); admin(); };
+  // 폰 알림
+  let pushKey = null;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  async function push() {
+    const box = $('push'), b = $('push-button'); box.hidden = true;
+    if (!live || !token || !self.isSecureContext || !location.protocol.startsWith('http')) return;
+    const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    if (!can) {
+      if (ios) { $('push-text').textContent = '아이폰은 한 번만 준비하면 됩니다. 사파리 아래쪽의 공유 버튼을 누르고 "홈 화면에 추가"를 고른 뒤, 홈 화면에 생긴 LIFE LINK를 열어 주세요.'; b.hidden = true; box.hidden = false; }
+      return;
+    }
+    try { pushKey = pushKey || await api.pushKey(); } catch {}
+    if (!pushKey) return;
+    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription(), on = !!sub && Notification.permission === 'granted';
+    if (on) api.pushOn(sub.endpoint).catch(() => {});
+    b.hidden = Notification.permission === 'denied'; b.dataset.on = on ? '1' : '';
+    b.textContent = on ? '알림 끄기' : '알림 받기';
+    $('push-text').textContent = on ? '이 기기로 위험 알림과 중요한 소식을 보내 드립니다. 인터넷이 될 때만 갑니다. 정부 재난문자를 대신하지 않습니다.'
+      : b.hidden ? '이 기기에서 알림이 막혀 있습니다. 브라우저의 사이트 설정에서 알림을 허용해 주세요.' : '전화번호 없이 받습니다. 위험할 때와 중요한 소식이 있을 때만 보내 드립니다.';
+    box.hidden = false;
+  }
+  $('push-button').onclick = async () => {
+    const b = $('push-button'); b.disabled = true;
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js');
+      if (b.dataset.on) { const s = await reg.pushManager.getSubscription(); if (s) { await api.pushOff(s.endpoint); await s.unsubscribe(); } }
+      else if (await Notification.requestPermission() === 'granted') {
+        await navigator.serviceWorker.ready;
+        const raw = Uint8Array.from(atob(pushKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+        const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+        await api.pushOn(s.endpoint);
+      }
+      await push();
+    } catch { $('push-text').textContent = '알림을 켜지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; }
+    b.disabled = false;
+  };
+  async function sendPhones(body, danger) {
+    const id = await api.pushNew(body, danger); let after = 0, sent = 0;
+    do { const r = await api.relay({ alert: id, after }); sent += r.sent; after = r.next; say('notice-note', `폰 ${sent.toLocaleString('ko-KR')}대에 알림을 보냈습니다.` + (after ? ' 계속 보내는 중입니다. 창을 닫지 마세요.' : '')); } while (after);
+  }
+  const take = (s) => { maker = s.maker; mine = new Set(s.mine); liked = new Set(s.liked); news(s.news); shownotice(); admin(); push(); };
   function board(kind, empty) {
     const id = (x) => kind + '-' + x, form = $(id('form')), text = $(id('text')), more = $(id('more'));
     let last = null;
@@ -154,8 +207,10 @@
       if (b.disabled) return;
       if (!body) { say(id('err'), '내용을 적어 주세요.'); text.focus(); return; }
       if (!token) return needMe($(id('err')));
+      const phone = kind === 'notice' && live ? $('notice-phone').value : '';
+      if (phone && b.dataset.sure !== phone) { b.dataset.sure = phone; b.textContent = phone === 'danger' ? '위험 알림을 정말 보낼까요?' : '폰으로도 보낼까요?'; setTimeout(() => { b.textContent = '공지 올리기'; b.dataset.sure = ''; }, 5000); return; }
       b.disabled = true; say(id('err'), '');
-      try { const p = await api.write(kind, body, null); if (kind === 'notice') mem.set('notice', String(p.id)); mine.add(p.id); $(id('posts')).prepend(card({ ...p, kind, replies: [] })); form.reset(); shownotice(); say(id('note'), ''); }
+      try { const p = await api.write(kind, body, null); if (kind === 'notice') mem.set('notice', String(p.id)); mine.add(p.id); $(id('posts')).prepend(card({ ...p, kind, replies: [] })); form.reset(); say(id('note'), ''); shownotice(); if (phone) try { await sendPhones(body, phone === 'danger'); } catch (x) { say(id('note'), '공지는 올라갔지만 폰 알림은 다 보내지 못했습니다. ' + x.message); } }
       catch (x) { say(id('err'), x.message); }
       b.disabled = false;
     };
@@ -182,7 +237,7 @@
     document.querySelectorAll('.err').forEach((x) => { x.hidden = true; });
   }
   function here(hello) { $('hello').textContent = hello; $('top-me').textContent = me + '님'; show('me'); redraw.forEach((d) => d()); count(); }
-  function out() { token = null; me = ''; maker = false; news([]); $('admin').hidden = true; shownotice(); mine = new Set(); liked = new Set(); mem.set('token', null); $('top-me').textContent = '함께하기'; $('leave').textContent = '탈퇴하기'; redraw.forEach((d) => d()); }
+  function out() { token = null; me = ''; $('push').hidden = true; maker = false; news([]); $('admin').hidden = true; shownotice(); mine = new Set(); liked = new Set(); mem.set('token', null); $('top-me').textContent = '함께하기'; $('leave').textContent = '탈퇴하기'; redraw.forEach((d) => d()); }
   $('to-login').onclick = () => { show('login-form'); $('nick2').focus(); };
   $('to-join').onclick = () => { show('join-form'); $('nick').focus(); };
   $('join-form').onsubmit = async (e) => {

@@ -46,6 +46,23 @@ alter table public.members add column if not exists banned boolean not null defa
 alter table public.posts drop constraint if exists posts_kind_check;
 alter table public.posts add constraint posts_kind_check check (kind in ('idea', 'talk', 'notice'));
 
+-- 폰 알림: 누가 켰는지, 어떤 알림을 보냈는지
+create table if not exists public.push_subs (
+  id bigint generated always as identity primary key,
+  member_id bigint not null references public.members(id) on delete cascade,
+  endpoint text not null unique, created_at timestamptz not null default now()
+);
+create index if not exists push_subs_member on public.push_subs (member_id);
+create table if not exists public.push_keys (one boolean primary key default true check (one), public text not null, private jsonb not null);
+create table if not exists public.alerts (
+  id bigint generated always as identity primary key,
+  danger boolean not null default false, body text not null, created_at timestamptz not null default now()
+);
+alter table public.push_subs enable row level security;
+alter table public.push_keys enable row level security;
+alter table public.alerts enable row level security;
+revoke all on public.push_subs, public.push_keys, public.alerts from anon, authenticated;
+
 -- 밖에서는 숨기지 않은 글만 읽을 수 있습니다. 나머지는 아래 함수로만 다룹니다.
 alter table public.members enable row level security;
 alter table public.sessions enable row level security;
@@ -195,10 +212,46 @@ begin
   update public.members set banned = false where id = p_member;
   update public.posts set hidden = false where member_id = p_member;
 end $$;
+-- 폰 알림
+create or replace function public.push_public() returns text language sql stable security definer set search_path = '' as $$ select public from public.push_keys $$;
+create or replace function public.last_alert() returns json language sql stable security definer set search_path = '' as $$
+  select json_build_object('id', id, 'danger', danger, 'body', body) from public.alerts where created_at > now() - interval '2 days' order by id desc limit 1 $$;
+create or replace function public.push_on(p_token text, p_endpoint text) returns void language plpgsql security definer set search_path = '' as $$
+declare m public.members := public.ll_member(p_token);
+begin
+  if char_length(coalesce(p_endpoint, '')) > 1000 or coalesce(p_endpoint, '') !~ '^https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)+push\.apple\.com|([a-z0-9-]+\.)+notify\.windows\.com)/' then raise exception '이 기기에서는 알림을 받을 수 없습니다.'; end if;
+  delete from public.push_subs where id in (select id from public.push_subs where member_id = m.id and endpoint <> p_endpoint order by id desc offset 9);
+  insert into public.push_subs (member_id, endpoint) values (m.id, p_endpoint) on conflict (endpoint) do update set member_id = m.id;
+end $$;
+create or replace function public.push_off(p_endpoint text) returns void language sql security definer set search_path = '' as $$ delete from public.push_subs where endpoint = p_endpoint $$;
+create or replace function public.push_keys_get(p_token text) returns json language plpgsql stable security definer set search_path = '' as $$
+begin perform public.ll_maker(p_token); return (select json_build_object('public', k.public, 'private', k.private) from public.push_keys k); end $$;
+create or replace function public.push_keys_set(p_token text, p_public text, p_private jsonb) returns void language plpgsql security definer set search_path = '' as $$
+begin perform public.ll_maker(p_token); insert into public.push_keys (public, private) values (p_public, p_private) on conflict do nothing; end $$;
+create or replace function public.push_new(p_token text, p_body text, p_danger boolean) returns bigint language plpgsql security definer set search_path = '' as $$
+declare i bigint;
+begin
+  perform public.ll_maker(p_token);
+  if btrim(coalesce(p_body, '')) = '' then raise exception '내용을 적어 주세요.'; end if;
+  insert into public.alerts (danger, body) values (coalesce(p_danger, false), left(btrim(p_body), 1000)) returning id into i;
+  return i;
+end $$;
+create or replace function public.push_batch(p_token text, p_alert bigint, p_after bigint, p_limit int) returns json language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.ll_maker(p_token);
+  if not exists (select 1 from public.alerts where id = p_alert) then raise exception '보낼 알림이 없습니다.'; end if;
+  return json_build_object('danger', (select danger from public.alerts where id = p_alert),
+    'subs', (select coalesce(json_agg(a), '[]') from (select s.id, s.endpoint from public.push_subs s join public.members m on m.id = s.member_id
+      where s.id > p_after and not m.banned order by s.id limit least(greatest(p_limit, 1), 500)) a));
+end $$;
+create or replace function public.push_gone(p_token text, p_ids bigint[]) returns void language plpgsql security definer set search_path = '' as $$
+begin perform public.ll_maker(p_token); delete from public.push_subs where id = any (p_ids); end $$;
+
 create or replace function public.admin_state(p_token text) returns json language plpgsql stable security definer set search_path = '' as $$
 begin
   perform public.ll_maker(p_token);
   return json_build_object(
+    'phones', (select count(*) from public.push_subs),
     'today', (select count(*) from public.members where created_at >= date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'),
     'areas', (select coalesce(json_agg(a), '[]') from (select btrim(area || ' ' || dong) as place, count(*) as n from public.members where not banned group by 1 order by 2 desc, 1 limit 50) a),
     'members', (select coalesce(json_agg(b), '[]') from (select nick, btrim(area || ' ' || dong) as place, age, help from public.members where not banned order by id desc limit 100) b),
@@ -207,10 +260,12 @@ end $$;
 
 revoke execute on function public.ll_check, public.ll_member, public.ll_session, public.join_count, public.join_us, public.log_in, public.log_out,
   public.my_state, public.mark_seen, public.write_post, public.delete_post, public.like_post, public.leave_us,
-  public.ll_maker, public.hide_post, public.ban_writer, public.unban, public.admin_state from public, anon, authenticated;
+  public.ll_maker, public.hide_post, public.ban_writer, public.unban, public.admin_state,
+  public.push_public, public.last_alert, public.push_on, public.push_off, public.push_keys_get, public.push_keys_set, public.push_new, public.push_batch, public.push_gone from public, anon, authenticated;
 grant execute on function public.join_count, public.join_us, public.log_in, public.log_out, public.my_state,
   public.mark_seen, public.write_post, public.delete_post, public.like_post, public.leave_us,
-  public.hide_post, public.ban_writer, public.unban, public.admin_state to anon;
+  public.hide_post, public.ban_writer, public.unban, public.admin_state,
+  public.push_public, public.last_alert, public.push_on, public.push_off, public.push_keys_get, public.push_keys_set, public.push_new, public.push_batch, public.push_gone to anon;
 
 insert into public.posts (kind, nick, body, maker)
   select 'talk', '만든 사람', 'AI 공격도 무섭지만, 말 나온 김에 일자리와 경제 이야기도 해 볼까요? 여러분은 뭐가 제일 걱정되세요?', true

@@ -15,6 +15,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://life-link.kr/">
 <meta name="theme-color" content="#06050a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&display=swap">
 <link rel="stylesheet" href="styles.css">
@@ -49,7 +51,7 @@
 <li><svg viewBox="0 0 360 230" role="img" aria-label="엄마가 자기 집 무전기로 딸의 안부를 받는 그림"><path class="ground" d="M0 201Q90 190 180 197T360 194V230H0z"/><path class="glass" d="M168 200a82 76 0 0 1 164 0z"/><path class="rib" d="M216 200a34 76 0 0 1 68 0M179 162h142"/><path class="body" d="M206 200v-38l44-28 44 28v38z"/><rect class="lit" x="220" y="164" width="60" height="36"/><circle class="who" cx="258" cy="176" r="6.5"/><path class="who" d="M248 200v-7a10 10 0 0 1 20 0v7z"/><path class="mast" d="M184 196v-86"/><circle class="halo" cx="184" cy="110" r="11"/><circle class="tip" cx="184" cy="110" r="4.5"/><path class="wave" d="M168 98q-12 12 0 24M156 88q-22 22 0 44"/><rect class="say" x="8" y="22" width="156" height="42" rx="21"/><path class="say" d="M154 58h-20l18 18z"/><text class="saytext" x="86" y="49">엄마, 나 무사해</text><text x="250" y="222">엄마</text></svg><h3>3. 엄마가 집에서 받습니다</h3><p>전화나 인터넷 없이 무전 신호로 전달됩니다.</p></li></ol></div></section>
 <section id="notice" class="board notice" hidden><div class="wrap narrow"><h2>새 소식</h2><p class="sub">만든 사람이 알려 드립니다.</p>
 <form id="notice-form" novalidate>
-<textarea id="notice-text" rows="4" maxlength="1000" aria-label="공지" placeholder="시민들께 알릴 소식을 적어 주세요"></textarea>
+<textarea id="notice-text" rows="4" maxlength="1000" aria-label="공지" placeholder="시민들께 알릴 소식을 적어 주세요"></textarea><label for="notice-phone" class="phone">폰으로도 알릴까요? <select id="notice-phone"><option value="">아니요, 사이트에만</option><option value="news">네, 소식 알림으로</option><option value="danger">네, 위험 알림으로</option></select></label>
 <p id="notice-err" class="err" role="alert" hidden></p>
 <div class="send"><p class="small">모두에게 보입니다. 이름, 전화번호, 주소는 적지 마세요.</p><button type="submit" class="go">공지 올리기</button></div>
 </form>
@@ -94,6 +96,7 @@
 <button type="button" class="link" id="to-join">처음이에요, 함께할게요</button></form>
 <div id="me" hidden><p class="big" id="hello" tabindex="-1"></p><p>이제 게시판에 글을 쓸 수 있습니다.</p>
 <div id="news" hidden><p class="big" id="news-title"></p><ul id="news-list"></ul><button type="button" class="link" id="news-ok">다 봤습니다</button></div>
+<div id="push" hidden><p class="big">위험 알림을 폰으로 받으세요</p><p class="small" id="push-text"></p><button type="button" class="ghost" id="push-button">알림 받기</button></div>
 <div class="btns"><a class="go" href="#ideas">아이디어 쓰기</a><a class="ghost" href="#talk">소통게시판 가기</a></div>
 <div id="admin" hidden><p class="big">관리자</p><p id="ad-sum"></p><details><summary>사는 곳별 인원</summary><ul id="ad-areas"></ul></details><details><summary>최근 함께한 분</summary><ul id="ad-members"></ul></details><details><summary>강퇴한 분</summary><ul id="ad-banned"></ul></details></div>
 <div class="mini"><button type="button" class="link" id="logout">로그아웃</button><button type="button" class="link" id="leave">탈퇴하기</button></div><p id="me-err" class="err" role="alert" hidden></p></div>
