@@ -237,7 +237,7 @@
     document.querySelectorAll('.err').forEach((x) => { x.hidden = true; });
   }
   function here(hello) { $('hello').textContent = hello; $('top-me').textContent = me + '님'; show('me'); redraw.forEach((d) => d()); count(); }
-  function out() { token = null; me = ''; $('push').hidden = true; maker = false; news([]); $('admin').hidden = true; shownotice(); mine = new Set(); liked = new Set(); mem.set('token', null); $('top-me').textContent = '함께하기'; $('leave').textContent = '탈퇴하기'; redraw.forEach((d) => d()); }
+  function out() { token = null; me = ''; $('push').hidden = true; maker = false; news([]); $('admin').hidden = true; shownotice(); mine = new Set(); liked = new Set(); mem.set('token', null); $('top-me').textContent = '함께하기(로그인)'; $('leave').textContent = '탈퇴하기'; redraw.forEach((d) => d()); }
   $('to-login').onclick = () => { show('login-form'); $('nick2').focus(); };
   $('to-join').onclick = () => { show('join-form'); $('nick').focus(); };
   $('join-form').onsubmit = async (e) => {
