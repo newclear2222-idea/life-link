@@ -229,7 +229,16 @@
     $('dong').hidden = !list.length;
   };
   const show = (which) => { for (const x of ['join-form', 'login-form', 'me']) $(x).hidden = x !== which; };
-  const count = () => api.count().then((n) => { $('count').textContent = `지금까지 ${Number(n).toLocaleString('ko-KR')}명`; }).catch(() => {});
+  // 함께한 사람 수. 첫 화면에는 100명부터 보입니다.
+  const GOALS = [[1000, '첫 시험까지'], [10000, '더 큰 시험까지'], [100000, '서울 추진까지']];
+  const count = () => api.count().then((v) => {
+    const n = Number(v), ko = (x) => x.toLocaleString('ko-KR'), goal = GOALS.find((g) => n < g[0]), now = $('now');
+    $('count').textContent = `지금까지 ${ko(n)}명`;
+    now.replaceChildren(n ? `지금 ${ko(n)}명이 함께하고 있습니다.` : '첫 번째로 함께해 주세요.');
+    if (goal) now.append(el('span', '', `${goal[1]} ${ko(goal[0] - n)}명 남았습니다.`));
+    now.hidden = false;
+    say('hero-count', n >= 100 ? `지금 ${ko(n)}명이 함께하고 있습니다.` : '');
+  }).catch(() => {});
   async function enter(r, hello) {
     token = r.token; me = r.nick; if (live) mem.set('token', token);
     try { take(await api.state()); } catch {}
