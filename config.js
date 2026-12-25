@@ -1,7 +1,2 @@
-// 시민 등록을 열려면 세 값을 모두 채우세요. (README의 "시민 등록 켜기" 참고)
-// supabaseKey에는 공개용 키(publishable 또는 anon)만 넣습니다. secret, service_role 키는 절대 넣지 마세요.
-window.LIFELINK_CONFIG = {
-  supabaseUrl: "",
-  supabaseKey: "",
-  operatorEmail: "",
-};
+// 이 열쇠는 공개용(publishable)입니다. secret, service_role 키는 절대 넣지 마세요.
+window.LIFELINK = { url: "https://cyrhjkedgdrrvqxmkhts.supabase.co", key: "sb_publishable_gHNpzyGKlfz_jwWZwOcBjQ_kTMusm6U", preview: false };
